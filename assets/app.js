@@ -171,8 +171,9 @@ function paintPopular() {
     .sort((a, b) => b.n - a.n)
     .slice(0, 8);
   $('#popular-grid').innerHTML = ranked.map(({ c, n }) => {
+    const secImg = (state.data?.settings?.section_images || {})[c.key] || '';
     const first = c.items.find((it) => !it.hidden && (it.image || (state.data?.images || {})[it.key]));
-    const src = first ? imgSrc(first) : '';
+    const src = secImg ? secImg + '?v=' + (state.data?.settings?.updated_ts || 0) : (first ? imgSrc(first) : '');
     return `
       <a class="bb-cat-tile" href="#" data-cat="${esc(c.key)}">
         <span class="bb-cat-tile-media">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : ''}
