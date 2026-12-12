@@ -336,12 +336,7 @@ function openCategory(key, opts = {}) {
   if (!opts.fromHistory) history.pushState({ bb: 'shop', cat: key }, '');
 }
 
-/* الرجوع للرئيسية: عبر سجل المتصفح إذا في مدخل مسجّل، وإلا مباشرة */
-function uiBackHome() {
-  if (history.state && history.state.bb === 'shop') history.back();
-  else goHome();
-}
-
+/* الرجوع للرئيسية: دائماً مباشرة، مع تصفير حالة السجل حتى ما يرجّعك للمينيو */
 function goHome() {
   state.view = 'home';
   state.q = '';
@@ -349,6 +344,7 @@ function goHome() {
   $('#search-bar').value = '';
   applyView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (history.state && history.state.bb === 'shop') history.replaceState({ bb: 'home' }, '');
 }
 
 function paintAll() {
@@ -470,9 +466,9 @@ function wire() {
     // استعرض المنيو: يفتح صفحة المينيو بكل الأقسام (بدون فلتر قسم محدد)
     openCategory('all');
   });
-  $('#crumb-home').addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
-  const __ll = $('#logo-link'); if (__ll) __ll.addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
-  $('#back-home').addEventListener('click', uiBackHome);
+  $('#crumb-home').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
+  const __ll = $('#logo-link'); if (__ll) __ll.addEventListener('click', (e) => { e.preventDefault(); goHome(); });
+  $('#back-home').addEventListener('click', goHome);
 
   // زر الرجوع بالمتصفح/الموبايل يرجّع للرئيسية بدل ما يطلّع من الموقع
   window.addEventListener('popstate', (e) => {
