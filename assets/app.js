@@ -65,7 +65,6 @@ const state = {
   data: null, cats: [], items: [],
   activeCat: null, sort: 'newest', q: '',
   lang: 'ar', cur: 'syp', view: 'home',
-  homeGroup: null,
 };
 
 /* ------------------------------- helpers ---------------------------------- */
@@ -200,58 +199,24 @@ function catByKey(key) { return state.cats.find((c) => c.key === key); }
 
 function itemsIn(key) { return state.items.filter((it) => it.catKey === key && !it.hidden).length; }
 
-/* بطاقة مجموعة كبيرة بالرئيسية (مأكولات / مشروبات / حلويات / عروض) */
-function groupCard(gkey) {
-  const g = t('groups');
-  const keys = gkey === 'offers' ? ['offers'] : CAT_GROUPS[gkey].filter((k) => k !== 'offers');
-  const nSec = keys.filter((k) => catByKey(k) && itemsIn(k) > 0).length;
-  const cover = (state.data?.settings?.group_images || {})[gkey] || (state.data?.settings?.section_images || {})[keys.find((k) => catByKey(k) && itemsIn(k) > 0)] || '';
-  const desc = { food: { ar: 'شاورما، بروستد، برجر وأكثر', en: 'Shawarma, broast, burgers & more' }, drinks: { ar: 'عصائر فريش ومشروبات باردة وساخنة', en: 'Fresh juices, cold & hot drinks' }, sweets: { ar: 'كريب، وافل، بان كيك وأشطي', en: 'Crêpes, waffles, pancakes & ashta' }, offers: { ar: 'أقوى العروض والخصومات', en: 'Best deals and discounts' } }[gkey];
-  return `
-    <a class="bb-group-card" href="#" data-group="${gkey}">
-      <span class="bb-group-card-media">${cover ? `<img loading="lazy" src="${esc(cover + '?v=' + (state.data?.settings?.updated_ts || 0))}" alt="">` : ''}</span>
-      <span class="bb-group-card-body">
-        <span class="bb-group-card-name">${g[gkey]}</span>
-        <span class="bb-group-card-desc">${esc((state.lang === 'en' ? desc.en : desc.ar) || '')}</span>
-        <span class="bb-group-card-count">${gkey === 'offers' ? '' : nSec + ' ' + t('sectionsWord')}</span>
-      </span>
-    </a>`;
-}
-
 function paintPopular() {
   $('#popular-title').textContent = t('popular');
   const g = t('groups');
-  const box = $('#popular-grid');
-
-  // المستوى 1: بطاقات المجموعات الأربع
-  if (!state.homeGroup) {
-    box.innerHTML = `<div class="bb-group-cards">`
-      + ['food', 'drinks', 'sweets', 'offers'].map(groupCard).join('')
-      + `</div>`;
-    return;
-  }
-
-  // المستوى 2: أقسام المجموعة المختارة
-  const gkey = state.homeGroup;
-  let tiles = '';
-  if (gkey === 'offers') {
-    const offersCat = catByKey('offers');
-    const offersN = offersCat ? itemsIn('offers') : 0;
-    if (offersN > 0) {
-      tiles = `<div class="bb-popular-grid">${catTile(offersCat, offersN)}</div>`;
-    } else {
-      tiles = `<div class="bb-offers-empty">${t('offersEmpty')}</div>`;
-    }
-  } else {
-    tiles = `<div class="bb-popular-grid">`
-      + CAT_GROUPS[gkey].map((k) => ({ c: catByKey(k), n: itemsIn(k) })).filter((x) => x.c && x.n > 0).map(({ c, n }) => catTile(c, n)).join('')
-      + `</div>`;
-    if (!tiles.includes('bb-cat-tile')) tiles = `<div class="bb-offers-empty">${t('offersEmpty')}</div>`;
-  }
-  box.innerHTML = `
-    <button type="button" class="bb-group-back" id="group-back">← ${t('allSections')}</button>
-    <h3 class="bb-group-title">${g[gkey]}</h3>
-    ${tiles}`;
+  const groupHtml = (gkey, keys) => {
+    const tiles = keys.map((k) => ({ c: catByKey(k), n: itemsIn(k) })).filter((x) => x.c && x.n > 0).map(({ c, n }) => catTile(c, n)).join('');
+    if (!tiles) return '';
+    return `<h3 class="bb-group-title">${g[gkey]}</h3><div class="bb-popular-grid">${tiles}</div>`;
+  };
+  // الأقسام الـ18 بالترتيب: مأكولات ← مشروبات وعصائر ← حلويات ← العروض آخر شي
+  const offersCat = catByKey('offers');
+  const offersN = offersCat ? itemsIn('offers') : 0;
+  const offersHtml = (offersCat && offersN > 0)
+    ? `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-popular-grid">${catTile(offersCat, offersN)}</div>`
+    : `<div class="bb-offers-empty">${t('offersEmpty')}</div>`;
+  $('#popular-grid').innerHTML = groupHtml('food', CAT_GROUPS.food.filter((k) => k !== 'offers'))
+    + groupHtml('drinks', CAT_GROUPS.drinks)
+    + groupHtml('sweets', CAT_GROUPS.sweets)
+    + offersHtml;
 }
 
 function paintGrid() {
@@ -379,7 +344,6 @@ function goHome() {
   state.view = 'home';
   state.q = '';
   state.activeCat = null;
-  state.homeGroup = null;
   $('#search-bar').value = '';
   applyView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -471,22 +435,6 @@ function wire() {
   window.addEventListener('resize', paintChipsArrows);
 
   document.addEventListener('click', (e) => {
-    const back = e.target.closest('#group-back');
-    if (back) {
-      e.preventDefault();
-      state.homeGroup = null;
-      paintPopular();
-      document.getElementById('bb-popular').scrollIntoView({ behavior: 'smooth' });
-      return;
-    }
-    const groupCard = e.target.closest('[data-group]');
-    if (groupCard && state.view === 'home') {
-      e.preventDefault();
-      state.homeGroup = groupCard.dataset.group;
-      paintPopular();
-      document.getElementById('bb-popular').scrollIntoView({ behavior: 'smooth' });
-      return;
-    }
     const chip = e.target.closest('[data-cat]');
     if (chip) {
       e.preventDefault();
