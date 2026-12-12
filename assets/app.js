@@ -153,7 +153,7 @@ function paintHero() {
   const brand = r.name_en || r.name_ar || 'Fadi Best';
   const latin = (r.name_en || 'Fadi Best').trim();
   if (!$('#hero-mark').src) $('#hero-mark').textContent = latin.charAt(0).toUpperCase();
-  if (!$('#brand-mark').src) $('#brand-mark').textContent = latin.charAt(0).toUpperCase();
+  const __bm = $('#brand-mark'); if (__bm && !__bm.src) __bm.textContent = latin.charAt(0).toUpperCase();
   $('#hero-title').textContent = brand;
   $('#hero-sub').textContent = L ? (r.desc_en || r.desc_ar || '') : (r.desc_ar || r.desc_en || '');
   const tagline = (L ? (r.tagline_en || r.tagline_ar || '') : (r.tagline_ar || r.tagline_en || ''));
@@ -250,7 +250,7 @@ function paintFooter() {
   const h = state.data?.settings?.hours || {};
   const L = state.lang === 'en';
   const brand = r.name_en || r.name_ar || 'Fadi Best';
-  $('#brand-name').textContent = brand;
+  const __bn = $('#brand-name'); if (__bn) __bn.textContent = brand;
   $('#foot-phone').textContent = c.phone || '';
   $('#foot-loc').textContent = L ? (r.location_en || r.location_ar || '') : (r.location_ar || r.location_en || '');
   $('#foot-hours').textContent = (h.open_morning || h.close_evening)
@@ -431,7 +431,7 @@ function wire() {
     document.getElementById('bb-popular').scrollIntoView({ behavior: 'smooth' });
   });
   $('#crumb-home').addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
-  $('#logo-link').addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
+  const __ll = $('#logo-link'); if (__ll) __ll.addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
   $('#back-home').addEventListener('click', uiBackHome);
 
   // زر الرجوع بالمتصفح/الموبايل يرجّع للرئيسية بدل ما يطلّع من الموقع
