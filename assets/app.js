@@ -191,7 +191,7 @@ function catTile(c, n) {
       <a class="bb-cat-tile" href="#" data-cat="${esc(c.key)}">
         <span class="bb-cat-tile-media">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : ''}
         </span>
-        <span class="bb-cat-tile-name">${c.icon ? esc(c.icon) + ' ' : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}</span>
+        <span class="bb-cat-tile-name">${esc(state.lang === 'en' ? c.label_en : c.label)}</span>
       </a>`;
 }
 
@@ -243,7 +243,7 @@ function paintChips() {
   const chips = [`<a class="shop-filter-chip ${state.activeCat === 'all' && !state.q ? 'is-active' : ''}" href="#" data-cat="all"><span>${t('all')}</span></a>`]
     .concat(state.cats.map((c) => {
       const n = state.items.filter((it) => it.catKey === c.key).length;
-      return `<a class="shop-filter-chip ${state.activeCat === c.key && !state.q ? 'is-active' : ''}" href="#" data-cat="${esc(c.key)}"><span>${c.icon ? esc(c.icon) + ' ' : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}</span></a>`;
+      return `<a class="shop-filter-chip ${state.activeCat === c.key && !state.q ? 'is-active' : ''}" href="#" data-cat="${esc(c.key)}"><span>${esc(state.lang === 'en' ? c.label_en : c.label)}</span></a>`;
     }));
   box.innerHTML = chips.join('');
   const act = box.querySelector('.shop-filter-chip.is-active');
@@ -278,7 +278,7 @@ function paintSidebar() {
     <a class="sidebar-link ${state.activeCat === 'all' ? 'is-current' : ''}" href="#" data-cat="all">${t('all')}</a>
     ${state.cats.map((c) => `
       <a class="sidebar-link ${state.activeCat === c.key ? 'is-current' : ''}" href="#" data-cat="${esc(c.key)}">
-        ${c.icon ? `<i class="bb-ic">${esc(c.icon)}</i>` : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}
+        ${esc(state.lang === 'en' ? c.label_en : c.label)}
       </a>`).join('')}`;
 }
 
