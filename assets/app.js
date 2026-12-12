@@ -21,7 +21,12 @@ const I18N = {
     popularBadge: 'الأكثر طلباً', contact: 'تواصل', hoursTitle: 'ساعات العمل',
     links: 'روابط', hoursText: 'يومياً من', until: 'حتى', footNote: 'مينيو إلكتروني',
     results: 'نتيجة', catLabel: 'القسم',
-    explore: 'استعرض المنيو', popular: 'الأقسام الشائعة',
+    explore: 'استعرض المنيو', popular: 'أقسام المنيو',
+    groups: {
+      food: 'المأكولات', drinks: 'المشروبات والعصائر', sweets: 'الحلويات', offers: 'العروض المميزة'
+    },
+    offersEmpty: 'لا تتوفر عروض حالياً — ترقبوا عروضنا قريباً مع مأكولات أطيب فادي 🎉',
+    allSections: 'كل الأقسام',
     call: 'اتصل بنا', whatsapp: 'واتساب'
   },
   en: {
@@ -36,7 +41,12 @@ const I18N = {
     popularBadge: 'Most Popular', contact: 'Contact', hoursTitle: 'Working Hours',
     links: 'Links', hoursText: 'Daily from', until: 'until', footNote: 'Digital menu',
     results: 'results', catLabel: 'Category',
-    explore: 'Explore Menu', popular: 'Popular Categories',
+    explore: 'Explore Menu', popular: 'Menu Sections',
+    groups: {
+      food: 'Foods', drinks: 'Drinks & Juices', sweets: 'Desserts', offers: 'Special Offers'
+    },
+    offersEmpty: 'No offers available right now — stay tuned, more coming from Fadi Best Foods 🎉',
+    allSections: 'All Sections',
     call: 'Call Us', whatsapp: 'WhatsApp'
   }
 };
@@ -163,25 +173,52 @@ function paintHero() {
   $('#hero-cta').textContent = t('explore');
 }
 
-function paintPopular() {
-  $('#popular-title').textContent = t('popular');
-  const ranked = state.cats
-    .map((c) => ({ c, n: state.items.filter((it) => it.catKey === c.key).length }))
-    .filter((x) => x.n > 0)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 8);
-  $('#popular-grid').innerHTML = ranked.map(({ c, n }) => {
-    const secImg = (state.data?.settings?.section_images || {})[c.key] || '';
-    const first = c.items.find((it) => !it.hidden && (it.image || (state.data?.images || {})[it.key]));
-    const src = secImg ? secImg + '?v=' + (state.data?.settings?.updated_ts || 0) : (first ? imgSrc(first) : '');
-    return `
+/* تجميع الأقسام: مأكولات / مشروبات وعصائر / حلويات — العروض قسم مستقل */
+const CAT_GROUPS = {
+  food: ['offers', 'shawarma-chicken', 'shawarma-meat', 'broast', 'sandwiches-western', 'meals-western', 'burger-chicken', 'burger-meat', 'oriental-meals', 'appetizers'],
+  drinks: ['fresh-juices', 'cold-drinks', 'milkshakes', 'hot-drinks'],
+  sweets: ['fruit-salads', 'crepes', 'waffles', 'pancakes', 'ashta']
+};
+
+function catTile(c, n) {
+  const secImg = (state.data?.settings?.section_images || {})[c.key] || '';
+  const first = c.items.find((it) => !it.hidden && (it.image || (state.data?.images || {})[it.key]));
+  const src = secImg ? secImg + '?v=' + (state.data?.settings?.updated_ts || 0) : (first ? imgSrc(first) : '');
+  return `
       <a class="bb-cat-tile" href="#" data-cat="${esc(c.key)}">
         <span class="bb-cat-tile-media">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : ''}
           <span class="bb-cat-tile-count">${n}</span>
         </span>
         <span class="bb-cat-tile-name">${c.icon ? esc(c.icon) + ' ' : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}</span>
       </a>`;
-  }).join('');
+}
+
+function catByKey(key) { return state.cats.find((c) => c.key === key); }
+
+function itemsIn(key) { return state.items.filter((it) => it.catKey === key && !it.hidden).length; }
+
+function paintPopular() {
+  $('#popular-title').textContent = t('popular');
+  const g = t('groups');
+  const groupHtml = (gkey, keys) => {
+    const tiles = keys.map((k) => ({ c: catByKey(k), n: itemsIn(k) })).filter((x) => x.c && x.n > 0).map(({ c, n }) => catTile(c, n)).join('');
+    if (!tiles) return '';
+    return `<h3 class="bb-group-title">${g[gkey]}</h3><div class="bb-popular-grid">${tiles}</div>`;
+  };
+  // المأكولات ثم المشروبات والعصائر ثم الحلويات، والعروض آخر شي
+  // (إذا ما في عروض فعالة بتظهر رسالة الترقب مكانها)
+  const offersCat = catByKey('offers');
+  const offersN = offersCat ? itemsIn('offers') : 0;
+  let offersHtml = '';
+  if (offersCat && offersN > 0) {
+    offersHtml = `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-popular-grid">${catTile(offersCat, offersN)}</div>`;
+  } else {
+    offersHtml = `<div class="bb-offers-empty">${t('offersEmpty')}</div>`;
+  }
+  $('#popular-grid').innerHTML = groupHtml('food', CAT_GROUPS.food.filter((k) => k !== 'offers'))
+    + groupHtml('drinks', CAT_GROUPS.drinks)
+    + groupHtml('sweets', CAT_GROUPS.sweets)
+    + offersHtml;
 }
 
 function paintGrid() {
@@ -429,7 +466,8 @@ function wire() {
   $('#detail-close').addEventListener('click', closeDetails);
   $('#hero-cta').addEventListener('click', (e) => {
     e.preventDefault();
-    document.getElementById('bb-popular').scrollIntoView({ behavior: 'smooth' });
+    // استعرض المنيو: يفتح صفحة المينيو بكل الأقسام (بدون فلتر قسم محدد)
+    openCategory('all');
   });
   $('#crumb-home').addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
   const __ll = $('#logo-link'); if (__ll) __ll.addEventListener('click', (e) => { e.preventDefault(); uiBackHome(); });
