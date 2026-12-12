@@ -162,7 +162,8 @@ function cardHtml(item, idx) {
 function paintHero() {
   const r = state.data?.settings?.restaurant || {};
   const L = state.lang === 'en';
-  const brand = r.name_en || r.name_ar || 'Fadi Best';
+  // اسم المطعم بينلعرض بالعربي دائماً بخط مميز (بطلب صاحب المطعم)
+  const brand = r.name_ar || 'مأكولات أطيب فادي';
   const latin = (r.name_en || 'Fadi Best').trim();
   if (!$('#hero-mark').src) $('#hero-mark').textContent = latin.charAt(0).toUpperCase();
   const __bm = $('#brand-mark'); if (__bm && !__bm.src) __bm.textContent = latin.charAt(0).toUpperCase();
@@ -189,7 +190,6 @@ function catTile(c, n) {
   return `
       <a class="bb-cat-tile" href="#" data-cat="${esc(c.key)}">
         <span class="bb-cat-tile-media">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : ''}
-          <span class="bb-cat-tile-count">${n}</span>
         </span>
         <span class="bb-cat-tile-name">${c.icon ? esc(c.icon) + ' ' : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}</span>
       </a>`;
@@ -208,11 +208,13 @@ function paintPopular() {
     return `<h3 class="bb-group-title">${g[gkey]}</h3><div class="bb-popular-grid">${tiles}</div>`;
   };
   // الأقسام الـ18 بالترتيب: مأكولات ← مشروبات وعصائر ← حلويات ← العروض آخر شي
-  const offersCat = catByKey('offers');
+  // قسم العروض مخفي حالياً — بيرجع أول ما يتعطل false
+  const OFFERS_ENABLED = false;
+  const offersCat = OFFERS_ENABLED ? catByKey('offers') : null;
   const offersN = offersCat ? itemsIn('offers') : 0;
   const offersHtml = (offersCat && offersN > 0)
     ? `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-popular-grid">${catTile(offersCat, offersN)}</div>`
-    : `<div class="bb-offers-empty">${t('offersEmpty')}</div>`;
+    : `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-offers-empty">${t('offersEmpty')}</div>`;
   $('#popular-grid').innerHTML = groupHtml('food', CAT_GROUPS.food.filter((k) => k !== 'offers'))
     + groupHtml('drinks', CAT_GROUPS.drinks)
     + groupHtml('sweets', CAT_GROUPS.sweets)
@@ -238,10 +240,10 @@ function paintGrid() {
 
 function paintChips() {
   const box = $('#category-chips');
-  const chips = [`<a class="shop-filter-chip ${state.activeCat === 'all' && !state.q ? 'is-active' : ''}" href="#" data-cat="all"><span>${t('all')}</span><span class="bb-chip-count">${state.items.length}</span></a>`]
+  const chips = [`<a class="shop-filter-chip ${state.activeCat === 'all' && !state.q ? 'is-active' : ''}" href="#" data-cat="all"><span>${t('all')}</span></a>`]
     .concat(state.cats.map((c) => {
       const n = state.items.filter((it) => it.catKey === c.key).length;
-      return `<a class="shop-filter-chip ${state.activeCat === c.key && !state.q ? 'is-active' : ''}" href="#" data-cat="${esc(c.key)}"><span>${c.icon ? esc(c.icon) + ' ' : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}</span><span class="bb-chip-count">${n}</span></a>`;
+      return `<a class="shop-filter-chip ${state.activeCat === c.key && !state.q ? 'is-active' : ''}" href="#" data-cat="${esc(c.key)}"><span>${c.icon ? esc(c.icon) + ' ' : ''}${esc(state.lang === 'en' ? c.label_en : c.label)}</span></a>`;
     }));
   box.innerHTML = chips.join('');
   const act = box.querySelector('.shop-filter-chip.is-active');
@@ -285,7 +287,7 @@ function paintFooter() {
   const c = state.data?.settings?.contact || {};
   const h = state.data?.settings?.hours || {};
   const L = state.lang === 'en';
-  const brand = r.name_en || r.name_ar || 'Fadi Best';
+  const brand = r.name_ar || 'مأكولات أطيب فادي';
   const __bn = $('#brand-name'); if (__bn) __bn.textContent = brand;
   $('#foot-phone').textContent = c.phone || '';
   $('#foot-loc').textContent = L ? (r.location_en || r.location_ar || '') : (r.location_ar || r.location_en || '');
@@ -365,8 +367,9 @@ function openDetails(item) {
   $('#detail-img').style.display = imgSrc(item) ? '' : 'none';
   $('#detail-cat').textContent = (state.lang === 'en' ? item.catLabelEn : item.catLabel) || t('catLabel');
   const badges = [];
-  if (item.offer) badges.push(`<span class="bb-offer-badge">${t('offerBadge')}</span>`);
-  if (item.popular) badges.push(`<span class="bb-popular-badge">${t('popularBadge')}</span>`);
+  // الملصقات معطلة حالياً بطلب صاحب المطعم — ترجع عند الحاجة
+  // if (item.offer) badges.push(`<span class="bb-offer-badge">${t('offerBadge')}</span>`);
+  // if (item.popular) badges.push(`<span class="bb-popular-badge">${t('popularBadge')}</span>`);
   $('#detail-badges').innerHTML = badges.join('');
   $('#detail-name').textContent = pick(item, 'name');
   $('#detail-nutrition').innerHTML = nutritionHtml(item) || '';
