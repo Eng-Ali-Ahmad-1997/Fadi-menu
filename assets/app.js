@@ -26,7 +26,7 @@ const I18N = {
       food: 'المأكولات', drinks: 'المشروبات والعصائر', sweets: 'الحلويات', offers: 'العروض المميزة'
     },
     sectionsWord: 'أقسام',
-    offersEmpty: 'لا تتوفر عروض حالياً — ترقبوا عروضنا قريباً مع مأكولات أطيب فادي 🎉',
+    offersEmpty: 'لا تتوفر عروض حالياً — ترقبوا عروضنا قريباً مع مأكولات أطيب فادي',
     allSections: 'كل الأقسام الرئيسية',
     call: 'اتصل بنا', whatsapp: 'واتساب',
     branches: 'فروعنا', mainBranch: 'الفرع الرئيسي',
@@ -49,7 +49,7 @@ const I18N = {
       food: 'Foods', drinks: 'Drinks & Juices', sweets: 'Desserts', offers: 'Special Offers'
     },
     sectionsWord: 'sections',
-    offersEmpty: 'No offers available right now — stay tuned, more coming from Fadi Best Foods 🎉',
+    offersEmpty: 'No offers available right now — stay tuned, more coming from Fadi Best Foods',
     allSections: 'All Main Sections',
     call: 'Call Us', whatsapp: 'WhatsApp',
     branches: 'Our Branches', mainBranch: 'Main Branch',
