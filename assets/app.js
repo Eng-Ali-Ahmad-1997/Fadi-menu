@@ -319,8 +319,6 @@ function paintFooter() {
   $('#foot-links-title').textContent = t('links');
   $('#foot-contact-title').textContent = t('contact');
   $('#foot-hours-title').textContent = t('hoursTitle');
-  $('#foot-note').textContent = t('footNote');
-  $('#foot-copy').textContent = `© ${new Date().getFullYear()} ${brand}`;
   document.title = `${brand} — ${t('menu')}`;
   $('#sidebar-title').textContent = t('sidebarTitle');
   $('#sort-title').textContent = t('sortTitle');
