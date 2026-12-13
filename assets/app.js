@@ -28,7 +28,9 @@ const I18N = {
     sectionsWord: 'أقسام',
     offersEmpty: 'لا تتوفر عروض حالياً — ترقبوا عروضنا قريباً مع مأكولات أطيب فادي 🎉',
     allSections: 'كل الأقسام الرئيسية',
-    call: 'اتصل بنا', whatsapp: 'واتساب'
+    call: 'اتصل بنا', whatsapp: 'واتساب',
+    branches: 'فروعنا', mainBranch: 'الفرع الرئيسي',
+    waFloat: 'تواصل معنا واتساب'
   },
   en: {
     search: 'Search products', all: 'All', title: 'All Products',
@@ -49,7 +51,9 @@ const I18N = {
     sectionsWord: 'sections',
     offersEmpty: 'No offers available right now — stay tuned, more coming from Fadi Best Foods 🎉',
     allSections: 'All Main Sections',
-    call: 'Call Us', whatsapp: 'WhatsApp'
+    call: 'Call Us', whatsapp: 'WhatsApp',
+    branches: 'Our Branches', mainBranch: 'Main Branch',
+    waFloat: 'Chat with us on WhatsApp'
   }
 };
 
@@ -88,6 +92,16 @@ function fmtPrice(syp) {
 function imgSrc(item) {
   const p = item.image || (state.data?.images || {})[item.key] || '';
   return p ? p + '?v=' + (state.data?.settings?.updated_ts || 0) : '';
+}
+
+/* تحويل رقم محلي 09XXXXXXXX إلى صيغة دولية 9639XXXXXXXX لروابط wa.me
+   (الأرقام الدولية +… تُستخدم كما هي بعد إزالة +) */
+function waNumber(raw) {
+  const digits = String(raw || '').replace(/[^\d+]/g, '').replace(/^\+/, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return '963' + digits.slice(1);
+  if (digits.startsWith('963')) return digits;
+  return digits;
 }
 
 /* ------------------------------- load ------------------------------------- */
@@ -295,9 +309,9 @@ function paintFooter() {
     ? `${t('hoursText')} ${h.open_morning || ''} ${t('until')} ${h.close_evening || ''}` : '';
   $('#foot-link-home').textContent = t('home');
   $('#foot-link-admin').textContent = t('panel');
-  // أزرار التواصل (اتصال + واتساب) إذا في رقم
+  // أزرار التواصل (اتصال + واتساب) إذا في رقم — الواتساب من contact.whatsapp إن وجد وإلا مشتق من phone
   const phone = (c.phone || '').replace(/[^\d+]/g, '');
-  const wa = phone ? (phone.startsWith('+') ? phone.slice(1) : (phone.startsWith('0') ? '963' + phone.slice(1) : phone)) : '';
+  const wa = waNumber(c.whatsapp || phone);
   $('#foot-social').innerHTML = phone
     ? `<a class="bb-foot-btn primary" href="tel:${esc(phone)}"><i class="bx bx-phone"></i>${t('call')}</a>`
       + (wa ? `<a class="bb-foot-btn outline" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener"><i class="bx bxl-whatsapp"></i>${t('whatsapp')}</a>` : '')
@@ -315,6 +329,55 @@ function paintFooter() {
   $('#detail-close').textContent = t('close');
   $('#crumb-home').textContent = t('home');
   $('#back-home-label').textContent = t('home');
+}
+
+/* ------------------------------ فروعنا ------------------------------------ */
+
+/* بطاقة لكل فرع من settings.branches — القسم مخفي إن لم توجد فروع */
+function paintBranches() {
+  const sec = $('#branches-section');
+  const branches = state.data?.settings?.branches || [];
+  if (!sec) return;
+  if (!branches.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  $('#branches-title').textContent = t('branches');
+  $('#branches-grid').innerHTML = branches.map((b) => {
+    const name = state.lang === 'en' ? (b.name_en || b.name_ar) : (b.name_ar || b.name_en);
+    const mainBadge = b.main ? `<span class="bb-branch-main-badge">${t('mainBranch')}</span>` : '';
+    const phones = (b.phones || []).map((p) => {
+      const wa = waNumber(p);
+      return `<div class="bb-branch-phone">
+        <span class="bb-branch-phone-num" dir="ltr">${esc(p)}</span>
+        <span class="bb-branch-phone-btns">
+          <a class="bb-branch-btn" href="tel:${esc(p)}" aria-label="${t('call')} ${esc(p)}"><i class="bx bx-phone"></i>${t('call')}</a>
+          ${wa ? `<a class="bb-branch-btn is-wa" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener" aria-label="${t('whatsapp')} ${esc(p)}"><i class="bx bxl-whatsapp"></i>${t('whatsapp')}</a>` : ''}
+        </span>
+      </div>`;
+    }).join('');
+    return `
+      <article class="bb-branch-card">
+        <div class="bb-branch-head">
+          <h3 class="bb-branch-name">${esc(name)}</h3>
+          ${mainBadge}
+        </div>
+        <div class="bb-branch-phones">${phones}</div>
+      </article>`;
+  }).join('');
+}
+
+/* ------------------------------ زر واتساب عائم ----------------------------- */
+
+/* زر ثابت بركن الشاشة في العرضين — يُخفى إن لم يوجد رقم واتساب */
+function paintWaFloat() {
+  const btn = $('#wa-float');
+  if (!btn) return;
+  const c = state.data?.settings?.contact || {};
+  const wa = waNumber(c.whatsapp || c.phone);
+  if (!wa) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.href = `https://wa.me/${esc(wa)}`;
+  btn.setAttribute('aria-label', t('waFloat'));
+  btn.title = t('waFloat');
 }
 
 function applyView() {
@@ -351,6 +414,8 @@ function paintAll() {
   paintFooter();
   paintHero();
   paintPopular();
+  paintBranches();
+  paintWaFloat();
   paintChips();
   paintSidebar();
   applyView();

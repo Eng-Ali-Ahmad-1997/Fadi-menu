@@ -39,3 +39,93 @@
 .bb-back-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .bb-back-btn:active { transform: scale(.94); }
 [dir="rtl"] .bb-back-btn i { transform: scaleX(-1); }
+
+/* ============ قسم فروعنا (بطاقات بنفس لغة تصميم bb-*) ============ */
+.bb-branches { padding-bottom: 10px; }
+.bb-branches-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 680px) {
+  .bb-branches-grid { grid-template-columns: repeat(3, 1fr); }
+}
+.bb-branch-card {
+  background: var(--paper);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  padding: 14px 16px 16px;
+  animation: fadeUp 0.5s 0.06s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.bb-branch-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.bb-branch-name {
+  margin: 0;
+  font-size: 15.5px; font-weight: 800;
+  color: var(--ink);
+}
+.bb-branch-main-badge {
+  display: inline-flex; align-items: center;
+  background: var(--accent-soft); color: var(--accent-deep);
+  border: 1px solid rgba(224, 112, 31, 0.35);
+  font-size: 11px; font-weight: 700;
+  padding: 2.5px 9px; border-radius: 999px;
+  white-space: nowrap;
+}
+.bb-branch-phones { display: flex; flex-direction: column; gap: 8px; }
+.bb-branch-phone {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+.bb-branch-phone-num {
+  font-weight: 700; font-size: 13.5px;
+  color: var(--ink);
+  letter-spacing: 0.3px;
+}
+.bb-branch-phone-btns { display: flex; gap: 6px; }
+.bb-branch-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11.5px; font-weight: 700;
+  transition: transform 0.15s, background 0.15s;
+}
+.bb-branch-btn i { font-size: 14px; }
+.bb-branch-btn:active { transform: scale(0.94); }
+.bb-branch-btn:hover { background: var(--accent-deep); }
+.bb-branch-btn.is-wa {
+  background: #1faa53;
+}
+.bb-branch-btn.is-wa:hover { background: #178a43; }
+
+/* ============ زر واتساب عائم (بركن الشاشة، فوق الدرج والشريط اللاصق) ============ */
+.wa-float {
+  position: fixed;
+  bottom: 18px;
+  inset-inline-start: 16px;
+  z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  background: #1faa53;
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(31, 170, 83, 0.45), 0 2px 6px rgba(90, 60, 20, 0.18);
+  border: 2px solid rgba(255, 250, 241, 0.9);
+  transition: transform 0.15s, background 0.15s;
+}
+.wa-float i { font-size: 30px; }
+.wa-float:hover { background: #178a43; transform: translateY(-2px); }
+.wa-float:active { transform: scale(0.94); }
+@media (min-width: 680px) {
+  .wa-float { width: 58px; height: 58px; bottom: 24px; inset-inline-start: 24px; }
+}

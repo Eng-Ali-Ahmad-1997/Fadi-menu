@@ -1154,13 +1154,14 @@
    "tagline_en": "Shawarma · Broast · Meals",
    "desc_ar": "مينيو مأكولات أطيب فادي الإلكتروني — شاورما، بروستد، وجبات، عصائر وحلويات طازجة.",
    "desc_en": "Fadi Best digital menu — shawarma, broast, meals, fresh juices and desserts.",
-   "location_ar": "سوريا",
-   "location_en": "Syria"
+   "location_ar": "دمشق",
+   "location_en": "Damascus"
   },
   "contact": {
-   "phone": "0000000000",
+   "phone": "0964405088",
    "instagram": "",
-   "facebook": ""
+   "facebook": "",
+   "whatsapp": "0964405087"
   },
   "hours": {
    "open_morning": "11:00 صباحاً",
@@ -1199,6 +1200,33 @@
    "milkshakes": "img/cats/milkshakes.jpg",
    "ashta": "img/cats/ashta.jpg",
    "hot-drinks": "img/cats/hot-drinks.jpg"
-  }
+  },
+  "branches": [
+   {
+    "name_ar": "فرع كفر بطنا",
+    "name_en": "Kafr Batna Branch",
+    "main": true,
+    "phones": [
+     "0964405085",
+     "0964405086",
+     "0964405087",
+     "0964405088"
+    ]
+   },
+   {
+    "name_ar": "فرع مليحا",
+    "name_en": "Mleiha Branch",
+    "phones": [
+     "0981229933"
+    ]
+   },
+   {
+    "name_ar": "فرع زبدين",
+    "name_en": "Zabdine Branch",
+    "phones": [
+     "0939363222"
+    ]
+   }
+  ]
  }
 }
