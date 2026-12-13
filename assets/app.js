@@ -182,7 +182,7 @@ function paintHero() {
   if (!$('#hero-mark').src) $('#hero-mark').textContent = latin.charAt(0).toUpperCase();
   const __bm = $('#brand-mark'); if (__bm && !__bm.src) __bm.textContent = latin.charAt(0).toUpperCase();
   $('#hero-title').textContent = brand;
-  $('#hero-sub').textContent = L ? (r.desc_en || r.desc_ar || '') : (r.desc_ar || r.desc_en || '');
+  $('#hero-sub').hidden = true;
   const tagline = (L ? (r.tagline_en || r.tagline_ar || '') : (r.tagline_ar || r.tagline_en || ''));
   $('#hero-chips').innerHTML = tagline
     ? tagline.split(/\s*[·•،,]\s*/).filter(Boolean).map((x) => `<span class="bb-hero-chip">${esc(x.trim())}</span>`).join('')
