@@ -358,7 +358,6 @@ function paintBranches() {
       <article class="bb-branch-card">
         <div class="bb-branch-head">
           <h3 class="bb-branch-name">${esc(name)}</h3>
-          ${mainBadge}
         </div>
         <div class="bb-branch-phones">${phones}</div>
       </article>`;
