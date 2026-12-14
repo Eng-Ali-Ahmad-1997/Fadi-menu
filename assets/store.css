@@ -1,23 +1,22 @@
-/* مأكولات أطيب فادي — مينيو إلكتروني. تنسيق دافئ كريمي/برتقالي مطابق للموقع القديم
+/* مأكولات أطيب فادي — مينيو إلكتروني. تنسيق فاتح نظيف (خلفية بيضاء/رمادي فاتح جدًا) مع تمييز برتقالي
    (Cairo للنصوص، Playfair Display للشعار، Aref Ruqaa للعناوين الكبيرة). */
 
 :root {
-  --bg: #f7f1e6;
+  --bg: #f7f8f9;
   --paper: #ffffff;
-  --paper-2: #fffaf1;
-  --ink: #2b2620;
-  --ink-soft: #8a7d6a;
+  --paper-2: #ffffff;
+  --ink: #20242b;
+  --ink-soft: #7c7f86;
   --accent: #e0701f;
   --accent-deep: #b4520e;
-  --accent-soft: #f9e3cf;
-  --line: #e9dcc7;
+  --accent-soft: #fdeee0;
+  --line: #e7e8ea;
   --danger: #b3261e;
   --radius: 18px;
-  --shadow: 0 10px 26px rgba(90, 60, 20, 0.10);
+  --shadow: 0 8px 22px rgba(20, 25, 35, 0.07);
   --font-body: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --font-brand: 'Playfair Display', 'Cairo', Georgia, serif;
   --font-hero: 'Aref Ruqaa', 'Playfair Display', 'Cairo', Georgia, serif;
-  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%23e0701f' stroke-opacity='0.045'%3E%3Crect x='30' y='30' width='60' height='60'/%3E%3Crect x='30' y='30' width='60' height='60' transform='rotate(45 60 60)'/%3E%3Ccircle cx='60' cy='60' r='4'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -35,7 +34,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-body { background-image: var(--pattern); min-height: 100vh; }
+body { min-height: 100vh; }
 
 ::selection { background: rgba(224, 112, 31, 0.25); }
 
@@ -67,7 +66,7 @@ a { color: inherit; text-decoration: none; }
 
 .store-header {
   position: sticky; top: 0; z-index: 50;
-  background: rgba(255, 250, 241, 0.92);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
@@ -171,7 +170,7 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   inset: -34px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,240,220,0.65) 48%, rgba(255,255,255,0) 74%);
+  background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(240,242,245,0.65) 48%, rgba(255,255,255,0) 74%);
   z-index: 0;
   pointer-events: none;
 }
@@ -334,11 +333,11 @@ a { color: inherit; text-decoration: none; }
   position: sticky;
   top: 58px;
   z-index: 40;
-  background: rgba(247, 241, 230, 0.97);
+  background: rgba(247, 248, 249, 0.97);
   margin: 0 -16px 14px;
   padding: 10px 16px 6px;
   border-bottom: 1px solid var(--line);
-  box-shadow: 0 8px 16px -14px rgba(90, 60, 20, 0.5);
+  box-shadow: 0 8px 16px -14px rgba(20, 25, 35, 0.35);
 }
 .shop-toolbar .store-search-bar { margin: 0 0 8px; }
 
@@ -537,7 +536,7 @@ body.sidebar-visible { overflow: hidden; }
 .store-footer {
   border-top: 1px solid var(--line);
   margin-top: 26px;
-  background: rgba(255, 250, 241, 0.7);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .store-footer-inner {
