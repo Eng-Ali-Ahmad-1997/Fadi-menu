@@ -345,11 +345,8 @@ function paintBranches() {
     const phones = (b.phones || []).map((p) => {
       const wa = waNumber(p);
       return `<div class="bb-branch-phone">
-        <span class="bb-branch-phone-num" dir="ltr">${esc(p)}</span>
-        <span class="bb-branch-phone-btns">
-          <a class="bb-branch-btn" href="tel:${esc(p)}" aria-label="${t('call')} ${esc(p)}"><i class="bx bx-phone"></i>${t('call')}</a>
-          ${wa ? `<a class="bb-branch-btn is-wa" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener" aria-label="${t('whatsapp')} ${esc(p)}"><i class="bx bxl-whatsapp"></i>${t('whatsapp')}</a>` : ''}
-        </span>
+        <a class="bb-branch-phone-num" dir="ltr" href="tel:${esc(p)}" aria-label="${t('call')} ${esc(p)}"><i class="bx bx-phone"></i>${esc(p)}</a>
+        ${wa ? `<a class="bb-branch-btn is-wa" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener" aria-label="${t('whatsapp')} ${esc(p)}"><i class="bx bxl-whatsapp"></i>${t('whatsapp')}</a>` : ''}
       </div>`;
     }).join('');
     return `

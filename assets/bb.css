@@ -71,42 +71,44 @@
 .bb-branch-main-badge {
   display: inline-flex; align-items: center;
   background: var(--accent-soft); color: var(--accent-deep);
-  border: 1px solid rgba(224, 112, 31, 0.35);
+  border: 1px solid rgba(168, 84, 44, 0.35);
   font-size: 11px; font-weight: 700;
   padding: 2.5px 9px; border-radius: 999px;
   white-space: nowrap;
 }
-.bb-branch-phones { display: flex; flex-direction: column; gap: 8px; }
+.bb-branch-phones { display: flex; flex-direction: column; }
 .bb-branch-phone {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; flex-wrap: wrap;
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 7px 10px;
+  gap: 8px;
+  padding: 10px 2px;
 }
+.bb-branch-phone + .bb-branch-phone { border-top: 1px solid var(--line); }
 .bb-branch-phone-num {
-  font-weight: 700; font-size: 13.5px;
+  display: inline-flex; align-items: center; gap: 7px;
+  font-weight: 800; font-size: 14.5px;
   color: var(--ink);
   letter-spacing: 0.3px;
+  padding: 6px 2px;
 }
+.bb-branch-phone-num i { font-size: 16px; color: var(--accent); }
+.bb-branch-phone-num:active { opacity: 0.55; }
 .bb-branch-phone-btns { display: flex; gap: 6px; }
 .bb-branch-btn {
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 4px 10px;
+  padding: 6px 12px;
   border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
+  background: #f1f2f4;
+  color: #4b5563;
   font-size: 11.5px; font-weight: 700;
   transition: transform 0.15s, background 0.15s;
 }
-.bb-branch-btn i { font-size: 14px; }
+.bb-branch-btn i { font-size: 15px; color: #1faa53; }
 .bb-branch-btn:active { transform: scale(0.94); }
-.bb-branch-btn:hover { background: var(--accent-deep); }
+.bb-branch-btn:hover { background: #e6e8eb; }
 .bb-branch-btn.is-wa {
-  background: #1faa53;
+  background: #f1f2f4;
 }
-.bb-branch-btn.is-wa:hover { background: #178a43; }
+.bb-branch-btn.is-wa:hover { background: #e6e8eb; }
 
 /* ============ زر واتساب عائم (بركن الشاشة، فوق الدرج والشريط اللاصق) ============ */
 .wa-float {
@@ -119,8 +121,8 @@
   border-radius: 50%;
   background: #1faa53;
   color: #fff;
-  box-shadow: 0 8px 22px rgba(31, 170, 83, 0.45), 0 2px 6px rgba(90, 60, 20, 0.18);
-  border: 2px solid rgba(255, 250, 241, 0.9);
+  box-shadow: 0 8px 22px rgba(20, 25, 35, 0.22), 0 2px 6px rgba(20, 25, 35, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.9);
   transition: transform 0.15s, background 0.15s;
 }
 .wa-float i { font-size: 30px; }
