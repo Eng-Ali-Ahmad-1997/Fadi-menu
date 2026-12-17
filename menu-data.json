@@ -46,7 +46,7 @@
           "desc": "",
           "desc_en": "",
           "price": 45000,
-          "offer": false,
+          "offer": true,
           "popular": false,
           "hidden": false,
           "image": "assets/items/r1-01.jpg"
@@ -135,7 +135,7 @@
           "desc": "",
           "desc_en": "",
           "price": 60000,
-          "offer": false,
+          "offer": true,
           "popular": false,
           "hidden": false,
           "image": "assets/items/r1-07.jpg"
@@ -1159,7 +1159,7 @@
       "branch": "main",
       "path": "menu-data.json"
     },
-    "updated_ts": 1797470326862,
+    "updated_ts": 1797474000000,
     "section_images": {
       "offers": "img/cats/offers.jpg",
       "shawarma-chicken": "img/cats/shawarma-chicken.jpg",
