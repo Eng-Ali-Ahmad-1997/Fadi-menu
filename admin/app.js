@@ -1,8 +1,8 @@
 'use strict';
 
 /* =============================================================================
-   مأكولات أطيب فادي — لوحة التحكم (نسخة ثابتة بدون خادم)
-   تعدّل menu-data.json وتنشر التغييرات كـ commit عبر GitHub Contents API.
+   مأكولات أطيب فادي — لوحة التحكم
+   تعدّل menu-data.json وتحفظه مباشرة على السيرفر عبر واجهة الحفظ في server.js.
    بدون سلة ولا طلبات ولا قاعدة بيانات.
    ============================================================================= */
 
@@ -28,17 +28,28 @@ const ICONS = {
 
 /* ------------------------------ app state ---------------------------------- */
 
-const TOKEN_KEY = 'bb_gh_token';
+const SESSION_KEY = 'bb_session';  // توكِن جلسة الحفظ من السيرفر
+const DRAFT_KEY = 'bb_draft_v1';   // مسودة التعديلات غير المنشورة (localStorage)
+
 const state = {
   authed: false,
   data: null,
   dirty: false,
 };
 
-const getStoredToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
+const getStoredToken = () => { try { return sessionStorage.getItem(SESSION_KEY) || ''; } catch { return ''; } };
 const setStoredToken = (tok) => {
-  try { tok ? localStorage.setItem(TOKEN_KEY, tok) : localStorage.removeItem(TOKEN_KEY); } catch {}
+  try { tok ? sessionStorage.setItem(SESSION_KEY, tok) : sessionStorage.removeItem(SESSION_KEY); } catch {}
 };
+
+/* المسودة: كل تعديل ينحفظ فوراً محلياً حتى لا يضيع عند التنقل أو إغلاق التبويب */
+const saveDraft = () => {
+  try { if (state.data && state.dirty) localStorage.setItem(DRAFT_KEY, JSON.stringify(state.data)); } catch {}
+};
+const loadDraft = () => {
+  try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+};
+const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
 
 /* مسار صورة من جهة اللوحة (الصور على جذر الموقع واللوحة في /admin/) */
 function adminAsset(p) {
@@ -50,6 +61,7 @@ function adminAsset(p) {
 
 function setData(dirty = true) {
   state.dirty = dirty;
+  if (dirty) saveDraft(); else clearDraft();
   $('#save-bar').classList.toggle('hidden', !state.dirty);
 }
 
@@ -130,29 +142,25 @@ function openModal({ title, body, foot, onClose }) {
 
 /* ------------------------------ image field -------------------------------- */
 
-/* رفع الصورة = commit ملف إلى img/ عبر GitHub API (بدون خادم) */
+/* رفع الصورة = حفظ الملف في img/ على السيرفر */
 async function uploadImageToRepo(file) {
   const token = getStoredToken();
   if (!token) throw new Error('NO_TOKEN');
-  const pub = state.data?.settings?.publish || {};
-  if (!pub.repo) throw new Error('NO_REPO');
-  const ext = (file.name.split('.').pop() || 'webp').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const name = `bb-${Date.now()}.${ext || 'webp'}`;
-  const path = `img/${name}`;
   const b64 = await new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1]);
     r.onerror = reject;
     r.readAsDataURL(file);
   });
-  const res = await fetch(`https://api.github.com/repos/${pub.repo}/contents/${path}`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: 'Owner panel: image upload', content: b64, branch: pub.branch || 'main' }),
+  const res = await fetch('api/upload', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: file.name, data: b64 }),
   });
-  if (!res.ok) throw new Error(`GITHUB ${res.status}`);
+  if (res.status === 401) throw new Error('NO_TOKEN');
+  if (!res.ok) throw new Error(`SERVER ${res.status}`);
   const j = await res.json();
-  return j.content?.path || path;
+  return j.path;
 }
 
 function wireImageField(box, initialUrl, onChange) {
@@ -201,8 +209,8 @@ function wireImageField(box, initialUrl, onChange) {
       onChange && onChange(val);
     } catch (err) {
       console.error('[admin] upload failed:', err);
-      if (err.message === 'NO_TOKEN') toast('أضف توكِن GitHub من الإعدادات أولاً.', 'error');
-      else toast('تعذر رفع الصورة. تأكد من التوكِن ثم أعد المحاولة.', 'error');
+      if (err.message === 'NO_TOKEN') toast('انتهت جلسة الدخول — سجّل الدخول من جديد ثم أعد المحاولة.', 'error');
+      else toast('تعذر رفع الصورة. أعد المحاولة.', 'error');
       localData = ''; val = ''; paint();
     } finally { input.value = ''; }
   });
@@ -224,57 +232,26 @@ function wireImageField(box, initialUrl, onChange) {
 
 /* ------------------------------ save (publish) ----------------------------- */
 
-function b64encode(str) {
-  return btoa(unescape(encodeURIComponent(str)));
-}
-
-async function ghApi(path, opts = {}) {
-  const token = getStoredToken();
-  if (!token) { const e = new Error('NO_TOKEN'); e.code = 'NO_TOKEN'; throw e; }
-  const res = await fetch('https://api.github.com' + path, {
-    ...opts,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      ...(opts.headers || {}),
-    },
-  });
-  return res;
-}
-
+/* الحفظ والنشر: يكتب menu-data.json مباشرة على السيرفر */
 async function publish() {
-  const pub = state.data?.settings?.publish || {};
-  if (!pub.repo) { toast('أدخل بيانات المستودع في الإعدادات أولاً.', 'error'); return; }
   const btn = $('#publish-btn');
-  btn.disabled = true; btn.textContent = 'جارٍ النشر…';
+  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   try {
+    const token = getStoredToken();
+    if (!token) throw new Error('NO_TOKEN');
     state.data.settings.updated_ts = Date.now();
-    const json = JSON.stringify(state.data, null, 2);
-    const branch = pub.branch || 'main';
-    const filePath = pub.path || 'menu-data.json';
-    let sha = null;
-    const g = await ghApi(`/repos/${pub.repo}/contents/${filePath}?ref=${branch}`);
-    if (g.ok) sha = (await g.json()).sha;
-    const put = await ghApi(`/repos/${pub.repo}/contents/${filePath}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        message: 'Owner panel: menu update',
-        content: b64encode(json),
-        branch,
-        ...(sha ? { sha } : {}),
-      }),
+    const res = await fetch('api/save', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(state.data),
     });
-    if (!put.ok) {
-      const j = await put.json().catch(() => ({}));
-      if (put.status === 401 || put.status === 403) throw new Error('التوكِن غير صالح أو منتهي الصلاحية.');
-      throw new Error(j.message || `GitHub HTTP ${put.status}`);
-    }
+    if (res.status === 401) throw new Error('NO_TOKEN');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     setData(false);
-    toast('تم الحفظ والنشر — ستتحدث الصفحة خلال دقيقة تقريباً');
+    toast('تم الحفظ والنشر — التعديلات ظاهرة الآن على الموقع مباشرة');
   } catch (err) {
-    console.error('[admin] publish failed:', err);
-    toast(err.message === 'NO_TOKEN' ? 'أضف توكِن GitHub من الإعدادات أولاً.' : (err.message || 'فشل النشر. أعد المحاولة.'), 'error');
+    console.error('[admin] save failed:', err);
+    toast(err.message === 'NO_TOKEN' ? 'انتهت جلسة الدخول — سجّل الدخول من جديد ثم أعد الحفظ.' : (err.message || 'فشل الحفظ. أعد المحاولة.'), 'error');
   } finally {
     btn.disabled = false; btn.textContent = 'حفظ ونشر';
   }
@@ -353,27 +330,22 @@ function itemsOf(catKey) {
 function viewMenu() {
   if (!cats().length) {
     $('#view').innerHTML = `
-      <div class="page-head"><h2>المينيو</h2></div>
-      <div class="empty-state">
-        <div class="big">🍽️</div>
-        <p>لا توجد أقسام بعد.<br>أضف قسماً أولاً ثم أضف المنتجات إليه.</p>
-        <a class="btn btn-primary" href="#/categories">إدارة الأقسام</a>
-      </div>`;
+      <div class="page-head"><h2>المينيو</h2></div>`;
     return;
   }
   const v = $('#view');
-  const total = cats().reduce((n, c) => n + itemsOf(c.key).length, 0);
   v.innerHTML = `
     <div class="page-head">
       <h2>المينيو</h2>
-      <span class="page-sub">عدد المنتجات: ${total}</span>
+      <button type="button" class="btn btn-ghost btn-sm" data-act="add-cat">+ إضافة قسم</button>
     </div>
     ${cats().map((cat) => {
+      if (cat.key === 'offers') return offersCategoryHtml(cat);
       const items = itemsOf(cat.key);
       return `
       <section class="menu-cat">
         <div class="menu-cat-head">
-          <h3>${cat.icon ? esc(cat.icon) + ' ' : ''}${esc(cat.label || cat.label_en || cat.key)}</h3>
+          <h3>${esc(cat.label || cat.label_en || cat.key)}</h3>
           <span class="badge-mini">${items.length} منتج</span>
           <span class="spacer"></span>
           <button type="button" class="btn btn-ghost btn-sm" data-act="add-item" data-cat="${esc(cat.key)}">+ إضافة منتج</button>
@@ -384,6 +356,49 @@ function viewMenu() {
              <button type="button" class="btn btn-ghost btn-sm" data-act="add-item" data-cat="${esc(cat.key)}">+ إضافة أول منتج</button></div>`}
       </section>`;
     }).join('')}`;
+}
+
+/* قسم "العروض المميزة" الأصلي بأول المينيو: بيعرض تلقائياً كل صنف مفعّل عليه "عرض اليوم" من أي قسم */
+function offersCategoryHtml(cat) {
+  const offers = [];
+  cats().forEach((c) => itemsOf(c.key).forEach((it) => {
+    if (it.offer) offers.push({ catKey: c.key, catLabel: c.label || c.label_en || c.key, it });
+  }));
+  return `
+    <section class="menu-cat">
+      <div class="menu-cat-head">
+        <h3>${esc(cat.label || cat.label_en || cat.key)}</h3>
+        <span class="badge-mini hot">${offers.length} عرض</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="add-item" data-cat="offers">+ إضافة منتج</button>
+      </div>
+      ${offers.length
+        ? offers.map(({ catKey, catLabel, it }) => {
+            const src = it.image || (state.data.images || {})[it.key] || '';
+            return `
+            <div class="item-row">
+              <div class="item-thumb">${src ? `<img src="${esc(adminAsset(src))}" alt="">` : ICONS.image}</div>
+              <div class="item-info">
+                <div class="item-name">${esc(it.name || it.name_en)}</div>
+                <div class="item-name-en">${esc(catLabel)}</div>
+                <div class="item-price">${fmtSYP(it.price)}</div>
+              </div>
+              <div class="item-actions">
+                <button type="button" class="btn btn-ghost btn-sm offer-off-btn" data-act="quick-unoffer" data-cat="${esc(catKey)}" data-key="${esc(it.key)}">إيقاف العرض</button>
+              </div>
+            </div>`;
+          }).join('')
+        : `<div class="empty-state"><p>فعّل «عرض اليوم» على أي صنف وسيظهر تلقائياً هنا.</p></div>`}
+    </section>`;
+}
+
+function quickUnoffer(catKey, itemKey) {
+  const it = itemsOf(catKey).find((i) => i.key === itemKey);
+  if (!it) return;
+  it.offer = false;
+  setData();
+  renderRoute();
+  toast('تم إيقاف العرض — اضغط «حفظ ونشر» ليختفي من الموقع');
 }
 
 function itemRowHtml(catKey, it, idx, len) {
@@ -573,11 +588,11 @@ function viewCategories() {
     </div>
     ${list.length ? list.map((c, idx) => `
       <div class="item-row">
-        <div class="item-thumb" style="font-size:26px">${c.icon ? esc(c.icon) : ICONS.image}</div>
+        <div class="item-thumb">${catThumbHtml(c)}</div>
         <div class="item-info">
           <div class="item-name">${esc(c.label || c.label_en || c.key)}</div>
           ${c.label_en ? `<div class="item-name-en">${esc(c.label_en)}</div>` : ''}
-          <div class="item-badges"><span class="badge-mini">${(c.items || []).length} منتج</span></div>
+          <div class="item-badges"><span class="badge-mini">${c.key === 'offers' ? adminOfferCount() + ' عرض' : (c.items || []).length + ' منتج'}</span></div>
         </div>
         <div class="item-actions">
           <div class="row">
@@ -590,7 +605,19 @@ function viewCategories() {
           </div>
         </div>
       </div>`).join('')
-      : `<div class="empty-state"><div class="big">🗂️</div><p>لا توجد أقسام بعد.</p></div>`}`;
+      : `<div class="empty-state"><p>لا توجد أقسام بعد.</p></div>`}`;
+}
+
+/* صورة مصغّرة للقسم: صورة أول منتج فيه، أو رمز عام بدون ستيكر */
+function adminOfferCount() {
+  let n = 0;
+  cats().forEach((c) => itemsOf(c.key).forEach((it) => { if (it.offer) n++; }));
+  return n;
+}
+function catThumbHtml(c) {
+  const first = (c.items || [])[0];
+  const src = first && (first.image || (state.data.images || {})[first.key]);
+  return src ? `<img src="${esc(adminAsset(src))}" alt="">` : ICONS.image;
 }
 
 function openCategoryModal(catKey) {
@@ -606,8 +633,6 @@ function openCategoryModal(catKey) {
         <input type="text" id="c-name-ar" value="${esc(cat.label)}" maxlength="120"></label>
       <label class="field"><span class="field-label">اسم القسم بالإنكليزية</span>
         <input type="text" id="c-name-en" dir="ltr" value="${esc(cat.label_en)}" maxlength="120"></label>
-      <label class="field"><span class="field-label">أيقونة القسم (رمز تعبيري اختياري)</span>
-        <input type="text" id="c-icon" value="${esc(cat.icon || '')}" maxlength="8" placeholder="☕"></label>
       <p class="form-error hidden" id="c-error"></p>
     </form>`;
 
@@ -634,12 +659,12 @@ function openCategoryModal(catKey) {
       let key = base;
       let n = 2;
       while (state.data.menu[key]) key = `${base}-${n++}`;
-      state.data.menu[key] = { label: labelAr, label_en: labelEn, icon: $('#c-icon').value.trim(), items: [] };
+      state.data.menu[key] = { label: labelAr, label_en: labelEn, icon: '', items: [] };
       // إبقاء ترتيب المفاتيح: Object.entries يحافظ على الإضافة بالآخر
     } else {
       cat.label = labelAr;
       cat.label_en = labelEn;
-      cat.icon = $('#c-icon').value.trim();
+      cat.icon = '';
     }
     setData();
     toast('تم حفظ القسم محلياً — اضغط «حفظ ونشر»');
@@ -767,38 +792,8 @@ function viewHome() {
 function viewSettings() {
   const v = $('#view');
   const s = state.data.settings;
-  const pub = s.publish || {};
-  const hasToken = !!getStoredToken();
   v.innerHTML = `
     <div class="page-head"><h2>الإعدادات</h2></div>
-
-    <div class="card form-card">
-      <h3>توكِن النشر (GitHub)</h3>
-      <p class="page-sub" style="margin-bottom:12px">التوكِن يُستخدم لحفظ التعديلات كـ commit في مستودع موقعك، ويُخزَّن في هذا المتصفح فقط.</p>
-      <label class="field"><span class="field-label">التوكِن</span>
-        <span class="pw-box">
-          <input type="password" id="s-token" dir="ltr" placeholder="${hasToken ? '•••••••• (محفوظ)' : 'ghp_…'}" autocomplete="off">
-          <button type="button" class="pw-toggle" id="s-token-toggle">إظهار</button>
-        </span></label>
-      <div class="oc-actions">
-        <button type="button" class="btn btn-primary" id="s-token-save" style="flex:1">حفظ التوكِن</button>
-        <button type="button" class="btn btn-ghost" id="s-token-verify" style="flex:1">التحقق</button>
-        ${hasToken ? '<button type="button" class="btn btn-danger" id="s-token-remove" style="flex:1">إزالة</button>' : ''}
-      </div>
-      <p class="page-sub" id="s-token-status" style="margin-top:10px">${hasToken ? '✅ يوجد توكِن محفوظ في هذا المتصفح' : '⚠️ لا يوجد توكِن — الحفظ والنشر معطّل حتى إضافته'}</p>
-    </div>
-
-    <div class="card form-card">
-      <h3>بيانات النشر</h3>
-      <div class="form-row">
-        <label class="field"><span class="field-label">المستودع (owner/repo)</span>
-          <input type="text" id="s-repo" dir="ltr" value="${esc(pub.repo)}"></label>
-        <label class="field"><span class="field-label">الفرع</span>
-          <input type="text" id="s-branch" dir="ltr" value="${esc(pub.branch || 'main')}"></label>
-      </div>
-      <label class="field"><span class="field-label">مسار ملف البيانات</span>
-        <input type="text" id="s-path" dir="ltr" value="${esc(pub.path || 'menu-data.json')}"></label>
-    </div>
 
     <div class="card form-card">
       <h3>تغيير كلمة المرور</h3>
@@ -823,45 +818,6 @@ function viewSettings() {
         </label>
       </div>
     </div>`;
-
-  const tokenInput = $('#s-token');
-  $('#s-token-toggle').addEventListener('click', () => {
-    tokenInput.type = tokenInput.type === 'password' ? 'text' : 'password';
-    $('#s-token-toggle').textContent = tokenInput.type === 'password' ? 'إظهار' : 'إخفاء';
-  });
-  $('#s-token-save').addEventListener('click', () => {
-    const val = tokenInput.value.trim();
-    if (!val) { toast('الصق التوكِن أولاً.', 'error'); return; }
-    setStoredToken(val);
-    toast('تم حفظ التوكِن في هذا المتصفح');
-    viewSettings();
-  });
-  $('#s-token-verify').addEventListener('click', async () => {
-    const val = tokenInput.value.trim() || getStoredToken();
-    if (!val) { toast('لا يوجد توكِن للتحقق.', 'error'); return; }
-    const status = $('#s-token-status');
-    status.textContent = 'جارٍ التحقق…';
-    try {
-      const res = await fetch(`https://api.github.com/repos/${($('#s-repo').value.trim() || pub.repo)}`, {
-        headers: { Authorization: `Bearer ${val}`, Accept: 'application/vnd.github+json' },
-      });
-      status.textContent = res.ok ? '✅ التوكِن صالح ويملك صلاحية على المستودع' : `❌ التحقق فشل (HTTP ${res.status}) — تأكد من التوكِن وصلاحياته`;
-      status.style.color = res.ok ? 'var(--green)' : 'var(--red)';
-    } catch {
-      status.textContent = '❌ تعذر الاتصال بـ GitHub — تحقق من الشبكة';
-      status.style.color = 'var(--red)';
-    }
-  });
-  const rm = $('#s-token-remove');
-  if (rm) rm.addEventListener('click', () => {
-    setStoredToken('');
-    toast('تمت إزالة التوكِن من هذا المتصفح');
-    viewSettings();
-  });
-
-  $('#s-repo').addEventListener('change', () => { s.publish = s.publish || {}; s.publish.repo = $('#s-repo').value.trim(); setData(); });
-  $('#s-branch').addEventListener('change', () => { s.publish = s.publish || {}; s.publish.branch = $('#s-branch').value.trim() || 'main'; setData(); });
-  $('#s-path').addEventListener('change', () => { s.publish = s.publish || {}; s.publish.path = $('#s-path').value.trim() || 'menu-data.json'; setData(); });
 
   $('#s-pw-save').addEventListener('click', async () => {
     const cur = $('#s-pw-cur').value;
@@ -910,10 +866,21 @@ function viewSettings() {
 /* =============================== auth ======================================= */
 
 async function tryLogin(username, password) {
-  const admin = state.data?.settings?.admin || {};
-  const okUser = username.trim().toLowerCase() === String(admin.username || 'admin').toLowerCase();
-  const okPass = await sha256(password) === admin.password_sha256;
-  return okUser && okPass;
+  // الدخول عبر السيرفر: يتحقق من البيانات ويرجع توكِن جلسة صلاح للنشر
+  try {
+    const res = await fetch('api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) return false;
+    const j = await res.json();
+    setStoredToken(j.token);
+    return true;
+  } catch (err) {
+    console.error('[admin] login request failed:', err);
+    throw err; // فشل شبكي — يُعاد تحقيقه في wireAuth
+  }
 }
 
 function wireAuth() {
@@ -931,14 +898,13 @@ function wireAuth() {
       const ok = await tryLogin($('#login-username').value, $('#login-password').value);
       if (ok) {
         state.authed = true;
-        try { sessionStorage.setItem('bb_auth', '1'); } catch {}
         enterApp();
       } else {
         showLogin('اسم المستخدم أو كلمة المرور غير صحيحة.');
       }
     } catch (err) {
       console.error('[admin] login failed:', err);
-      showLogin('تعذر تسجيل الدخول. أعد المحاولة.');
+      showLogin('تعذر الاتصال بالسيرفر. تحقق من الاتصال ثم أعد المحاولة.');
     } finally {
       btn.disabled = false; btn.textContent = 'تسجيل الدخول';
     }
@@ -946,7 +912,8 @@ function wireAuth() {
 
   $('#logout-btn').addEventListener('click', () => {
     state.authed = false;
-    try { sessionStorage.removeItem('bb_auth'); } catch {}
+    setStoredToken('');
+    clearDraft();
     location.hash = '';
     showLogin();
   });
@@ -999,6 +966,7 @@ function wireApp() {
       if (item) openItemModal(cat, key); // الحذف من داخل نافذة التعديل (زر حذف المنتج)
     }
     else if (act === 'add-cat') openCategoryModal(null);
+    else if (act === 'quick-unoffer') quickUnoffer(cat, key);
     else if (act === 'edit-cat') openCategoryModal(key);
     else if (act === 'move-cat') moveCat(key, dir);
     else if (act === 'del-cat') deleteCat(key);
@@ -1018,14 +986,43 @@ function wireApp() {
     return;
   }
 
-  // جلسة سابقة في نفس التبويب؟
-  let hadSession = false;
-  try { hadSession = sessionStorage.getItem('bb_auth') === '1'; } catch {}
-  if (hadSession) {
-    state.authed = true;
-    enterApp();
+  // جلسة سابقة في نفس التبويب؟ (جلسة السيرفر صالحة 12 ساعة ثم يُعاد الدخول)
+  const savedToken = getStoredToken();
+  if (savedToken) {
+    try {
+      const chk = await fetch('api/session', { headers: { Authorization: `Bearer ${savedToken}` } });
+      if (chk.ok) {
+        state.authed = true;
+        enterApp();
+      } else {
+        setStoredToken('');
+        showLogin();
+      }
+    } catch { showLogin('تعذر الاتصال بالسيرفر. تحقق من الاتصال ثم أعد المحاولة.'); }
   } else {
     showLogin();
+  }
+
+  // استرجاع المسودة: تعديلات غير منشورة من جلسة سابقة؟
+  if (state.authed) {
+    const draft = loadDraft();
+    if (draft && draft.menu && draft.settings) {
+      const publishedTs = state.data?.settings?.updated_ts || 0;
+      const draftTs = draft.settings?.updated_ts || 0;
+      const ok = await confirmDialog({
+        title: 'لديك مسودة تعديلات',
+        text: 'وُجدت تعديلات لم تُنشر من جلسة سابقة. هل تريد متابعتها أم تجاهلها والعودة للنسخة المنشورة؟',
+        confirmLabel: 'متابعة المسودة', cancelLabel: 'تجاهل',
+      });
+      if (ok && draftTs >= publishedTs) {
+        state.data = draft;
+        setData();
+        toast('تم استرجاع المسودة — راجعها ثم اضغط «حفظ ونشر»');
+      } else {
+        clearDraft();
+      }
+    }
+    renderRoute(true);
   }
 
   wireApp();

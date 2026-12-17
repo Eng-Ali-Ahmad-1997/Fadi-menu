@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#e07a3f">
   <title>مأكولات أطيب فادي — لوحة التحكم</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -14,7 +14,6 @@
   <div id="login-view" class="entry hidden">
     <div class="entry-card">
       <p class="entry-overline">تسجيل دخول المالك</p>
-      <h1 class="entry-title"></h1>
       <form id="login-form" novalidate>
         <label class="field">
           <span class="field-label">اسم المستخدم</span>
@@ -36,23 +35,8 @@
 
     <aside class="entry-panel" aria-label="عن لوحة التحكم">
       <div class="entry-panel-glow" aria-hidden="true"></div>
-      <span class="entry-pill">لوحة التحكم</span>
-      <div class="entry-tile" aria-hidden="true"><span class="entry-mark">☕</span></div>
+      <div class="entry-tile" aria-hidden="true"><img class="entry-mark-img" src="/img/logo-192.png" alt=""></div>
       <h2 class="entry-panel-title">لوحة تحكم مأكولات أطيب فادي</h2>
-      <div class="entry-features">
-        <article class="entry-feature">
-          <h3>إدارة المنتجات</h3>
-          <p>إضافة الأصناف وتعديل الأسعار والصور وترتيبها من مكان واحد.</p>
-        </article>
-        <article class="entry-feature">
-          <h3>إدارة الأقسام</h3>
-          <p>بناء وتنظيم أقسام المينيو مع ترتيب مباشر يظهر للزبون.</p>
-        </article>
-        <article class="entry-feature">
-          <h3>الرئيسية والإعدادات</h3>
-          <p>بيانات المطعم والاتصال وسعر الصرف وإعدادات النشر.</p>
-        </article>
-      </div>
     </aside>
   </div>
 
@@ -60,9 +44,8 @@
   <div id="app" class="app hidden">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">☕</span>
+        <img class="brand-mark" src="/img/logo-192.png" alt="">
         <span class="brand-name">مأكولات أطيب فادي</span>
-        <span class="brand-sub">لوحة التحكم</span>
       </div>
       <button id="logout-btn" class="btn btn-ghost btn-logout" type="button">تسجيل الخروج</button>
     </header>
@@ -89,6 +72,6 @@
   <div id="confirm-root"></div>
   <div id="toast-root" aria-live="polite"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

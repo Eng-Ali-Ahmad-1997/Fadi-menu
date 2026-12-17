@@ -503,3 +503,10 @@ textarea { min-height: 84px; resize: vertical; }
 }
 .save-bar-note { color: var(--muted); font-size: 15px; font-weight: 700; }
 .save-bar .btn { min-width: 130px; }
+
+/* ---------- اللوقو بدل الرموز التعبيرية ---------- */
+.brand-mark { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; }
+.entry-mark-img {
+  width: 58px; height: 58px; object-fit: contain;
+  background: #fff; border-radius: 50%; padding: 7px; box-sizing: border-box;
+}
