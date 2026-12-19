@@ -192,8 +192,8 @@ function paintHero() {
 
 /* تجميع الأقسام: مأكولات / مشروبات وعصائر / حلويات — العروض قسم مستقل */
 const CAT_GROUPS = {
-  food: ['offers', 'shawarma-chicken', 'shawarma-meat', 'broast', 'sandwiches-western', 'meals-western', 'burger-chicken', 'burger-meat', 'oriental-meals', 'appetizers'],
-  drinks: ['fresh-juices', 'cold-drinks', 'milkshakes', 'hot-drinks'],
+  food: ['offers', 'shawarma-chicken', 'shawarma-meat', 'broast', 'sandwiches-western', 'meals-western', 'burger-chicken', 'burger-meat', 'sides', 'pizza', 'oriental-kitchen', 'oriental-meals', 'appetizers'],
+  drinks: ['fresh-juices', 'cold-drinks', 'cocktails', 'milkshakes', 'hot-drinks'],
   sweets: ['fruit-salads', 'crepes', 'waffles', 'pancakes', 'ashta']
 };
 
@@ -229,7 +229,10 @@ function paintPopular() {
   const offersHtml = (offersCat && offersN > 0)
     ? `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-popular-grid">${catTile(offersCat, offersN)}</div>`
     : `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-offers-empty">${t('offersEmpty')}</div>`;
-  $('#popular-grid').innerHTML = groupHtml('food', CAT_GROUPS.food.filter((k) => k !== 'offers'))
+  // أي قسم جديد ينزل بالبيانات وما هو مذكور بالقوائم فوق بينزل بآخر «المأكولات» بدل ما يختفي من الرئيسية
+  const grouped = new Set([...CAT_GROUPS.food, ...CAT_GROUPS.drinks, ...CAT_GROUPS.sweets]);
+  const ungrouped = state.cats.map((c) => c.key).filter((k) => !grouped.has(k));
+  $('#popular-grid').innerHTML = groupHtml('food', [...CAT_GROUPS.food.filter((k) => k !== 'offers'), ...ungrouped])
     + groupHtml('drinks', CAT_GROUPS.drinks)
     + groupHtml('sweets', CAT_GROUPS.sweets)
     + offersHtml;
