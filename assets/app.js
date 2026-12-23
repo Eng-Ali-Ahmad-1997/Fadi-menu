@@ -130,10 +130,7 @@ function normalize() {
 function visibleItems() {
   let list = state.items.slice();
   if (state.activeCat && state.activeCat !== 'all') {
-    // قسم العروض المميزة تلقائي: يجمع كل صنف مفعّل عليه "عرض اليوم" من أي قسم
-    list = state.activeCat === 'offers'
-      ? state.items.filter((it) => it.offer)
-      : list.filter((it) => it.catKey === state.activeCat);
+    list = list.filter((it) => it.catKey === state.activeCat);
   }
   if (state.q.trim()) {
     const q = state.q.trim().toLowerCase();
@@ -216,9 +213,6 @@ function catByKey(key) { return state.cats.find((c) => c.key === key); }
 
 function itemsIn(key) { return state.items.filter((it) => it.catKey === key && !it.hidden).length; }
 
-/* الأصناف المفعّل عليها "عرض اليوم" — قسم العروض المميزة يبني عليها تلقائياً */
-function offerItems() { return state.items.filter((it) => it.offer); }
-
 function paintPopular() {
   $('#popular-title').textContent = t('popular');
   const g = t('groups');
@@ -227,9 +221,11 @@ function paintPopular() {
     if (!tiles) return '';
     return `<h3 class="bb-group-title">${g[gkey]}</h3><div class="bb-popular-grid">${tiles}</div>`;
   };
-  // قسم العروض المميزة تلقائي: يظهر أول ما يُفعّل "عرض اليوم" على أي صنف، ويختفي إذا ما في عروض
-  const offersCat = catByKey('offers');
-  const offersN = offerItems().length;
+  // الأقسام الـ18 بالترتيب: مأكولات ← مشروبات وعصائر ← حلويات ← العروض آخر شي
+  // قسم العروض مخفي حالياً — بيرجع أول ما يتعطل false
+  const OFFERS_ENABLED = false;
+  const offersCat = OFFERS_ENABLED ? catByKey('offers') : null;
+  const offersN = offersCat ? itemsIn('offers') : 0;
   const offersHtml = (offersCat && offersN > 0)
     ? `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-popular-grid">${catTile(offersCat, offersN)}</div>`
     : `<h3 class="bb-group-title">${g.offers}</h3><div class="bb-offers-empty">${t('offersEmpty')}</div>`;
@@ -262,9 +258,7 @@ function paintGrid() {
 function paintChips() {
   const box = $('#category-chips');
   const chips = [`<a class="shop-filter-chip ${state.activeCat === 'all' && !state.q ? 'is-active' : ''}" href="#" data-cat="all"><span>${t('all')}</span></a>`]
-    .concat(state.cats
-      .filter((c) => c.key !== 'offers' || offerItems().length > 0)
-      .map((c) => {
+    .concat(state.cats.map((c) => {
       const n = state.items.filter((it) => it.catKey === c.key).length;
       return `<a class="shop-filter-chip ${state.activeCat === c.key && !state.q ? 'is-active' : ''}" href="#" data-cat="${esc(c.key)}"><span>${esc(state.lang === 'en' ? c.label_en : c.label)}</span></a>`;
     }));
@@ -299,9 +293,7 @@ function paintSidebar() {
     </a>`).join('');
   $('#cat-links').innerHTML = `
     <a class="sidebar-link ${state.activeCat === 'all' ? 'is-current' : ''}" href="#" data-cat="all">${t('all')}</a>
-    ${state.cats
-      .filter((c) => c.key !== 'offers' || offerItems().length > 0)
-      .map((c) => `
+    ${state.cats.map((c) => `
       <a class="sidebar-link ${state.activeCat === c.key ? 'is-current' : ''}" href="#" data-cat="${esc(c.key)}">
         ${esc(state.lang === 'en' ? c.label_en : c.label)}
       </a>`).join('')}`;
