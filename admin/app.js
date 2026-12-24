@@ -704,7 +704,11 @@ function openItemModal(catKey, itemKey) {
       hidden: $('#f-hidden').checked,
     };
     const imgVal = img.get();
-    if (imgVal) payload.image = imgVal;
+    if (imgVal) {
+      payload.image = imgVal;
+      // إزالة الصورة القديمة من خريطة images حتى لا تتجاوز الصورة الجديدة
+      if (state.data.images && state.data.images[item.key]) delete state.data.images[item.key];
+    }
 
     // إزالة من القسم القديم وإضافة للقسم الجديد
     const oldList = itemsOf(catKey);
