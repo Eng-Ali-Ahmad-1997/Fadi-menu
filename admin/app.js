@@ -1,9 +1,8 @@
 'use strict';
 
 /* =============================================================================
-   مأكولات أطيب فادي — لوحة التحكم (نسخة ثابتة بدون خادم)
-   تعدّل menu-data.json وتنشر التغييرات كـ commit عبر GitHub Contents API.
-   بدون سلة ولا طلبات ولا قاعدة بيانات.
+   مأكولات أطيب فادي — لوحة التحكم
+   التعديلات والصور بتُحفظ مباشرة على السيرفر عبر /api/save و /api/upload.
    ============================================================================= */
 
 /* ------------------------------- helpers ----------------------------------- */
@@ -170,29 +169,36 @@ function openModal({ title, body, foot, onClose }) {
 
 /* ------------------------------ image field -------------------------------- */
 
-/* رفع الصورة = commit ملف إلى img/ عبر GitHub API (بدون خادم) */
+/* رفع الصورة = حفظ مباشرة على السيرفر عبر /api/upload */
+async function api(method, url, body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const t = getStoredToken();
+  if (t) opts.headers['Authorization'] = 'Bearer ' + t;
+  const res = await fetch(url, opts);
+  if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
+  return res.json();
+}
+
+async function serverLogin(username, password) {
+  const j = await api('POST', '/api/login', { username, password });
+  if (!j || !j.token) { const e = new Error('BAD_LOGIN'); e.status = j && j.status; throw e; }
+  setStoredToken(j.token);
+  return j;
+}
+
 async function uploadImageToRepo(file) {
-  const token = getStoredToken();
-  if (!token) throw new Error('NO_TOKEN');
-  const pub = state.data?.settings?.publish || {};
-  if (!pub.repo) throw new Error('NO_REPO');
-  const ext = (file.name.split('.').pop() || 'webp').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const name = `bb-${Date.now()}.${ext || 'webp'}`;
-  const path = `img/${name}`;
   const b64 = await new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1]);
     r.onerror = reject;
     r.readAsDataURL(file);
   });
-  const res = await fetch(`https://api.github.com/repos/${pub.repo}/contents/${path}`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: 'Owner panel: image upload', content: b64, branch: pub.branch || 'main' }),
-  });
-  if (!res.ok) throw new Error(`GITHUB ${res.status}`);
-  const j = await res.json();
-  return j.content?.path || path;
+  const j = await api('POST', '/api/upload', { name: file.name, data: b64 });
+  return (j && j.path) || '';
 }
 
 function wireImageField(box, initialUrl, onChange) {
@@ -237,12 +243,12 @@ function wireImageField(box, initialUrl, onChange) {
       val = await uploadImageToRepo(f);
       localData = '';
       paint();
-      toast('تم رفع الصورة إلى المستودع');
+      toast('تم رفع الصورة على السيرفر');
       onChange && onChange(val);
     } catch (err) {
       console.error('[admin] upload failed:', err);
-      if (err.message === 'NO_TOKEN') toast('أضف توكِن GitHub من الإعدادات أولاً.', 'error');
-      else toast('تعذر رفع الصورة. تأكد من التوكِن ثم أعد المحاولة.', 'error');
+      if (err.status === 401) toast('انتهت جلسة السيرفر — سجّل دخول من جديد ثم أعد رفع الصورة.', 'error');
+      else toast('تعذر رفع الصورة. تأكد من الاتصال ثم أعد المحاولة.', 'error');
       localData = ''; val = ''; paint();
     } finally { input.value = ''; }
   });
@@ -264,58 +270,23 @@ function wireImageField(box, initialUrl, onChange) {
 
 /* ------------------------------ save (publish) ----------------------------- */
 
-function b64encode(str) {
-  return btoa(unescape(encodeURIComponent(str)));
-}
-
-async function ghApi(path, opts = {}) {
-  const token = getStoredToken();
-  if (!token) { const e = new Error('NO_TOKEN'); e.code = 'NO_TOKEN'; throw e; }
-  const res = await fetch('https://api.github.com' + path, {
-    ...opts,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      ...(opts.headers || {}),
-    },
-  });
-  return res;
-}
-
 async function publish() {
-  const pub = state.data?.settings?.publish || {};
-  if (!pub.repo) { toast('أدخل بيانات المستودع في الإعدادات أولاً.', 'error'); return; }
   const buttons = [$('#publish-btn'), $('#save-bar-publish')].filter(Boolean);
   const labels = buttons.map((b) => b.innerHTML);
-  buttons.forEach((b) => { b.disabled = true; b.textContent = 'جارٍ النشر…'; });
+  buttons.forEach((b) => { b.disabled = true; b.textContent = 'جارٍ الحفظ…'; });
   try {
-    state.data.settings.updated_ts = Date.now();
-    const json = JSON.stringify(state.data, null, 2);
-    const branch = pub.branch || 'main';
-    const filePath = pub.path || 'menu-data.json';
-    let sha = null;
-    const g = await ghApi(`/repos/${pub.repo}/contents/${filePath}?ref=${branch}`);
-    if (g.ok) sha = (await g.json()).sha;
-    const put = await ghApi(`/repos/${pub.repo}/contents/${filePath}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        message: 'Owner panel: menu update',
-        content: b64encode(json),
-        branch,
-        ...(sha ? { sha } : {}),
-      }),
-    });
-    if (!put.ok) {
-      const j = await put.json().catch(() => ({}));
-      if (put.status === 401 || put.status === 403) throw new Error('التوكِن غير صالح أو منتهي الصلاحية.');
-      throw new Error(j.message || `GitHub HTTP ${put.status}`);
-    }
+    state.data.settings.updated_ts = Math.floor(Date.now() / 1000);
+    await api('POST', '/api/save', state.data);
     setData(false);
-    toast('تم الحفظ والنشر — ستتحدث الصفحة خلال دقيقة تقريباً');
+    toast('تم الحفظ — التعديلات ظاهرة على الموقع فورًا');
   } catch (err) {
     console.error('[admin] publish failed:', err);
-    toast(err.message === 'NO_TOKEN' ? 'أضف توكِن GitHub من الإعدادات أولاً.' : (err.message || 'فشل النشر. أعد المحاولة.'), 'error');
+    if (err.status === 401) {
+      setStoredToken('');
+      toast('انتهت جلسة السيرفر — سجّل الدخول من جديد ثم أعد الحفظ.', 'error');
+    } else {
+      toast(err.message || 'فشل الحفظ. أعد المحاولة.', 'error');
+    }
   } finally {
     buttons.forEach((b, i) => { b.disabled = false; b.innerHTML = labels[i]; });
   }
@@ -453,8 +424,6 @@ function viewDashboard() {
         <section class="panel">
           <div class="panel-head"><h3>بيانات النشر</h3></div>
           <ul class="meta-list">
-            <li><span>المستودع</span><b dir="ltr">${esc(s.publish?.repo || '—')}</b></li>
-            <li><span>الفرع</span><b dir="ltr">${esc(s.publish?.branch || 'main')}</b></li>
             <li><span>آخر نشر</span><b>${fmtDate(s.updated_ts)}</b></li>
             <li><span>سعر الصرف</span><b>${Number(s.exchange_rate_syp_per_usd || 0).toLocaleString('en-US')} ل.س</b></li>
             <li><span>الفروع</span><b>${(s.branches || []).length}</b></li>
@@ -476,7 +445,7 @@ function viewDashboard() {
               ${ICONS.store}<strong>بيانات المطعم</strong><span>الاسم والتواصل والساعات</span>
             </a>
             <button type="button" class="quick-card" data-act="publish-now">
-              ${ICONS.upload}<strong>نشر التعديلات</strong><span>حفظ مباشر على GitHub</span>
+              ${ICONS.upload}<strong>نشر التعديلات</strong><span>حفظ مباشر على السيرفر</span>
             </button>
           </div>
         </section>
@@ -991,31 +960,12 @@ function viewSettings() {
     <div class="page-head"><h2>الإعدادات</h2></div>
 
     <div class="card form-card">
-      <h3>توكِن النشر (GitHub)</h3>
-      <p class="page-sub" style="margin-bottom:12px">التوكِن يُستخدم لحفظ التعديلات كـ commit في مستودع موقعك، ويُخزَّن في هذا المتصفح فقط.</p>
-      <label class="field"><span class="field-label">التوكِن</span>
-        <span class="pw-box">
-          <input type="password" id="s-token" dir="ltr" placeholder="${hasToken ? '•••••••• (محفوظ)' : 'ghp_…'}" autocomplete="off">
-          <button type="button" class="pw-toggle" id="s-token-toggle">إظهار</button>
-        </span></label>
+      <h3>الحفظ على السيرفر</h3>
+      <p class="page-sub" style="margin-bottom:12px">التعديلات والصور بتُحفظ مباشرة على السيرفر عند الضغط على «حفظ ونشر» — بدون أي توكين خارجي.</p>
       <div class="oc-actions">
-        <button type="button" class="btn btn-primary" id="s-token-save" style="flex:1">حفظ التوكِن</button>
-        <button type="button" class="btn btn-ghost" id="s-token-verify" style="flex:1">التحقق</button>
-        ${hasToken ? '<button type="button" class="btn btn-danger" id="s-token-remove" style="flex:1">إزالة</button>' : ''}
+        <button type="button" class="btn btn-primary" id="s-server-logout" style="flex:1">تسجيل الخروج من السيرفر</button>
       </div>
-      <p class="page-sub" id="s-token-status" style="margin-top:10px">${hasToken ? 'يوجد توكِن محفوظ في هذا المتصفح.' : 'لا يوجد توكِن — الحفظ والنشر معطّل حتى إضافته.'}</p>
-    </div>
-
-    <div class="card form-card">
-      <h3>بيانات النشر</h3>
-      <div class="form-row">
-        <label class="field"><span class="field-label">المستودع (owner/repo)</span>
-          <input type="text" id="s-repo" dir="ltr" value="${esc(pub.repo)}"></label>
-        <label class="field"><span class="field-label">الفرع</span>
-          <input type="text" id="s-branch" dir="ltr" value="${esc(pub.branch || 'main')}"></label>
-      </div>
-      <label class="field"><span class="field-label">مسار ملف البيانات</span>
-        <input type="text" id="s-path" dir="ltr" value="${esc(pub.path || 'menu-data.json')}"></label>
+      <p class="page-sub" id="s-server-status" style="margin-top:10px">${getStoredToken() ? '✅ متصل بالسيرفر — الحفظ شغّال.' : '⚠️ غير متصل — سجّل دخول من جديد للحفظ.'}</p>
     </div>
 
     <div class="card form-card">
@@ -1042,44 +992,11 @@ function viewSettings() {
       </div>
     </div>`;
 
-  const tokenInput = $('#s-token');
-  $('#s-token-toggle').addEventListener('click', () => {
-    tokenInput.type = tokenInput.type === 'password' ? 'text' : 'password';
-    $('#s-token-toggle').textContent = tokenInput.type === 'password' ? 'إظهار' : 'إخفاء';
-  });
-  $('#s-token-save').addEventListener('click', () => {
-    const val = tokenInput.value.trim();
-    if (!val) { toast('الصق التوكِن أولاً.', 'error'); return; }
-    setStoredToken(val);
-    toast('تم حفظ التوكِن في هذا المتصفح');
-    viewSettings();
-  });
-  $('#s-token-verify').addEventListener('click', async () => {
-    const val = tokenInput.value.trim() || getStoredToken();
-    if (!val) { toast('لا يوجد توكِن للتحقق.', 'error'); return; }
-    const status = $('#s-token-status');
-    status.textContent = 'جارٍ التحقق…';
-    try {
-      const res = await fetch(`https://api.github.com/repos/${($('#s-repo').value.trim() || pub.repo)}`, {
-        headers: { Authorization: `Bearer ${val}`, Accept: 'application/vnd.github+json' },
-      });
-      status.textContent = res.ok ? 'التوكِن صالح ويملك صلاحية على المستودع.' : `التحقق فشل (HTTP ${res.status}) — تأكد من التوكِن وصلاحياته.`;
-      status.style.color = res.ok ? 'var(--green)' : 'var(--red)';
-    } catch {
-      status.textContent = 'تعذر الاتصال بـ GitHub — تحقق من الشبكة.';
-      status.style.color = 'var(--red)';
-    }
-  });
-  const rm = $('#s-token-remove');
-  if (rm) rm.addEventListener('click', () => {
+  $('#s-server-logout').addEventListener('click', () => {
     setStoredToken('');
-    toast('تمت إزالة التوكِن من هذا المتصفح');
+    toast('تم تسجيل الخروج من السيرفر');
     viewSettings();
   });
-
-  $('#s-repo').addEventListener('change', () => { s.publish = s.publish || {}; s.publish.repo = $('#s-repo').value.trim(); setData(); });
-  $('#s-branch').addEventListener('change', () => { s.publish = s.publish || {}; s.publish.branch = $('#s-branch').value.trim() || 'main'; setData(); });
-  $('#s-path').addEventListener('change', () => { s.publish = s.publish || {}; s.publish.path = $('#s-path').value.trim() || 'menu-data.json'; setData(); });
 
   $('#s-pw-save').addEventListener('click', async () => {
     const cur = $('#s-pw-cur').value;
@@ -1148,6 +1065,7 @@ function wireAuth() {
     try {
       const ok = await tryLogin($('#login-username').value, $('#login-password').value);
       if (ok) {
+        try { await serverLogin($('#login-username').value, $('#login-password').value); } catch (_) {}
         state.authed = true;
         try { sessionStorage.setItem('bb_auth', '1'); } catch {}
         enterApp();
@@ -1164,6 +1082,7 @@ function wireAuth() {
 
   $('#logout-btn').addEventListener('click', () => {
     state.authed = false;
+    setStoredToken('');
     try { sessionStorage.removeItem('bb_auth'); } catch {}
     location.hash = '';
     showLogin();
@@ -1246,6 +1165,12 @@ function wireApp() {
 
 (async function boot() {
   wireAuth();
+  if (getStoredToken()) {
+    try {
+      const s = await fetch('/api/session', { headers: { Authorization: 'Bearer ' + getStoredToken() } });
+      if (!s.ok) setStoredToken('');
+    } catch (_) {}
+  }
   try {
     await loadData();
     syncChrome();
