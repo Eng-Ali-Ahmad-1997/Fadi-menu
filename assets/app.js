@@ -423,6 +423,7 @@ function paintAll() {
   paintWaFloat();
   paintChips();
   paintSidebar();
+  if (state.view === 'home') paintGrid(); // حتى تبقى شبكة القسم جاهزة بأحدث بيانات عند فتح أي قسم
   applyView();
 }
 
@@ -556,6 +557,72 @@ function wire() {
   $('#sort-toggle').addEventListener('click', () => $('#sort-panel').classList.toggle('is-open'));
   $('#cats-toggle').addEventListener('click', () => $('#cat-links').classList.toggle('is-open'));
 }
+
+/* ------------------------ التحديث الحيّ للزبائن --------------------------- */
+
+const LIVE_MS = 60000;
+
+function dataTs() {
+  return Number((state.data && state.data.settings && state.data.settings.updated_ts) || 0);
+}
+
+function userBusy() {
+  if (document.hidden) return true;
+  if ($('#details-modal')?.classList.contains('is-open')) return true;
+  if ($('#store-sidebar')?.classList.contains('is-open')) return true;
+  const search = $('#search-bar');
+  if (search && document.activeElement === search && search.value.trim()) return true;
+  return false;
+}
+
+function liveToast(msg) {
+  let el = $('#live-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'live-toast';
+    el.setAttribute('role', 'status');
+    el.style.cssText = [
+      'position:fixed', 'inset-inline:0', 'bottom:24px', 'margin:auto', 'width:max-content',
+      'max-width:90vw', 'padding:10px 20px', 'border-radius:999px', 'background:#16386B',
+      'color:#fff', 'font:600 14px/1.4 system-ui,sans-serif', 'box-shadow:0 8px 24px rgba(0,0,0,.25)',
+      'opacity:0', 'transform:translateY(12px)', 'transition:opacity .25s,transform .25s',
+      'pointer-events:none', 'z-index:9999',
+    ].join(';');
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; });
+  clearTimeout(el._hide);
+  el._hide = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(12px)'; }, 2600);
+}
+
+async function liveRefresh() {
+  if (userBusy()) return;
+  let data;
+  try {
+    const res = await fetch(`menu-data.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    data = await res.json();
+  } catch { return; }
+
+  const ts = Number((data.settings && data.settings.updated_ts) || 0);
+  if (!ts || ts === dataTs()) return;
+
+  const y = window.scrollY;
+  const keep = { activeCat: state.activeCat, view: state.view, q: state.q, sort: state.sort };
+  state.data = data;
+  normalize();
+  state.activeCat = keep.activeCat && state.cats.some((c) => c.key === keep.activeCat) ? keep.activeCat : null;
+  state.view = state.activeCat ? keep.view : 'home';
+  state.q = keep.q;
+  state.sort = keep.sort;
+  paintAll();
+  window.scrollTo(0, y);
+  liveToast('تم تحديث المنيو');
+}
+
+setInterval(liveRefresh, LIVE_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) liveRefresh(); });
 
 /* ------------------------------ boot -------------------------------------- */
 
