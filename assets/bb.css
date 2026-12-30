@@ -71,7 +71,7 @@
 .bb-branch-main-badge {
   display: inline-flex; align-items: center;
   background: var(--accent-soft); color: var(--accent-deep);
-  border: 1px solid rgba(168, 84, 44, 0.35);
+  border: 1px solid rgba(22, 56, 107, 0.35);
   font-size: 11px; font-weight: 700;
   padding: 2.5px 9px; border-radius: 999px;
   white-space: nowrap;
